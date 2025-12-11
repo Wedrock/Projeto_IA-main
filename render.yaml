@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: assistente-idosos
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    pythonVersion: "3.11.0"
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: banco-assistente
+          property: connectionString
+
+databases:
+  - name: banco-assistente
+    databaseName: assistente
+    user: admin
+    plan: free

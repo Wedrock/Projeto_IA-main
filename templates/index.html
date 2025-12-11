@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assistente para Idosos</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <i data-lucide="heart-handshake"></i>
+            <div>
+                <h1>Assistente</h1>
+                <p>Ajuda simples e paciente</p>
+            </div>
+        </div>
+        
+        <div class="user-info">
+            <span class="user-name">Olá, {{ current_user.nome }}</span>
+            <a href="{{ url_for('logout') }}" class="btn-logout">
+                <i data-lucide="log-out"></i>
+                Sair
+            </a>
+        </div>
+    </header>
+
+    <div class="guide">
+        <strong>Como usar:</strong>
+        <ul>
+            <li>Digite sua pergunta abaixo e pressione <strong>Enviar</strong></li>
+            <li>O assistente responderá de forma clara e simples</li>
+            <li>Para perguntas complexas, tente dividi-las em partes menores</li>
+            <li>Se houver problemas técnicos, usaremos um sistema alternativo automaticamente</li>
+        </ul>
+    </div>
+
+    <main id="chatContainer">
+        <div class="msg bot">
+            <div class="avatar"><i data-lucide="bot"></i></div>
+            <div class="bubble">Olá! Sou seu assistente. Como posso ajudar você hoje?</div>
+        </div>
+    </main>
+
+    <div id="loader" class="hidden">
+        <div class="load-box">
+            <div class="load-text">
+                <i data-lucide="loader-2" class="spin"></i>
+                <span>Pensando...</span>
+            </div>
+            <button id="cancelBtn" class="btn-stop">
+                <i data-lucide="x-circle"></i>
+                Parar
+            </button>
+        </div>
+    </div>
+
+    <footer>
+        <div class="controls">
+            <div class="input-box">
+                <input type="text" id="userInput" placeholder="Digite sua pergunta aqui..." autocomplete="off">
+                <button id="sendBtn" class="btn-send"><i data-lucide="send"></i></button>
+            </div>
+        </div>
+    </footer>
+
+<script>
+        lucide.createIcons();
+        
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatContainer = document.getElementById('chatContainer');
+        const loader = document.getElementById('loader');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const guide = document.querySelector('.guide'); 
+        
+        let isProcessing = false;
+        let abortController = null;
+
+        function hideGuide() {
+            if (guide && !guide.classList.contains('hidden')) {
+                guide.classList.add('hidden');
+            }
+        }
+
+        function toggleInterface(disabled) {
+            isProcessing = disabled;
+            userInput.disabled = disabled;
+            sendBtn.disabled = disabled;
+            
+            if (disabled) {
+                sendBtn.classList.add('disabled');
+                loader.classList.remove('hidden');
+            } else {
+                sendBtn.classList.remove('disabled');
+                loader.classList.add('hidden');
+                userInput.focus();
+            }
+        }
+
+        cancelBtn.onclick = () => {
+            if (abortController) {
+                abortController.abort();
+                abortController = null;
+                toggleInterface(false);
+                addMessage("Solicitação cancelada.", 'user');
+            }
+        };
+
+        async function sendMessage(text) {
+            if (!text || !text.trim() || isProcessing) return;
+
+            hideGuide();
+
+            addMessage(text, 'user');
+            userInput.value = '';
+            
+            toggleInterface(true);
+            abortController = new AbortController();
+            const signal = abortController.signal;
+
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: text }),
+                    signal: signal
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    let errorMsg = "Tive um pequeno problema. Pode repetir?";
+                    if (data.error.includes("429") || data.error.includes("quota")) {
+                        errorMsg = "Estou pensando muito agora. Aguarde um momento e tente de novo.";
+                    }
+                    addMessage(errorMsg, 'bot');
+                } else {
+                    addMessage(data.text, 'bot');
+                    
+                    if (data.fallback_used) {
+                        const note = document.createElement('div');
+                        note.className = 'note';
+                        note.innerHTML = '<i data-lucide="check-circle"></i> Usando serviço alternativo';
+                        chatContainer.lastElementChild.appendChild(note);
+                        lucide.createIcons();
+                    }
+                }
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    console.error('Erro:', error);
+                    addMessage("Ops, verifique sua conexão com a internet.", 'bot');
+                }
+            } finally {
+                if (abortController && abortController.signal === signal) {
+                    toggleInterface(false);
+                    abortController = null;
+                }
+            }
+        }
+
+        function addMessage(text, sender) {
+            const div = document.createElement('div');
+            div.className = `msg ${sender}`;
+            div.innerHTML = `
+                <div class="avatar"><i data-lucide="${sender === 'bot' ? 'bot' : 'user'}"></i></div>
+                <div class="bubble">${text}</div>
+            `;
+            chatContainer.appendChild(div);
+            lucide.createIcons();
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        sendBtn.onclick = () => sendMessage(userInput.value);
+        
+        userInput.onkeypress = (e) => { 
+            if(e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage(userInput.value);
+            }
+        };
+
+        window.addEventListener('load', () => {
+            userInput.focus();
+            
+            if (chatContainer.children.length > 1) {
+                hideGuide();
+            }
+        });
+
+        const observer = new MutationObserver(() => {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        });
+        observer.observe(chatContainer, { childList: true, subtree: true });
+    </script>
+</body>
+</html>

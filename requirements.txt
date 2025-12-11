@@ -1,0 +1,11 @@
+Flask
+Flask-Login
+Flask-SQLAlchemy
+psycopg2-binary
+google-genai
+werkzeug
+gunicorn
+python-dotenv
+authlib
+requests
+Flask-Cors

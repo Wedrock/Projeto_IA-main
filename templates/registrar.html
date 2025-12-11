@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='registrar.css') }}">
+</head>
+<body>
+    <div class="form-container">
+        <div class="form-header">
+            <h1>Registrar</h1>
+            <p>Crie sua conta</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <form action="/registrar" method="post">
+            <div class="input-group">
+                <input type="text" name="nomeForm" id="nome" required placeholder=" ">
+                <label for="nome" class="floating-label">Nome de usuário</label>
+            </div>
+            <div class="input-group">
+                <input type="password" name="senhaForm" id="senha" required placeholder=" ">
+                <label for="senha" class="floating-label">Senha</label>
+            </div>
+            <div class="input-group">
+                <input type="password" name="confirmarSenhaForm" id="confirmarSenha" required placeholder=" ">
+                <label for="confirmarSenha" class="floating-label">Confirmar Senha</label>
+            </div>
+            <input type="submit" value="Criar Conta">
+
+            <div class="form-socials">
+                <a href="{{ url_for('login_google') }}" class="form-btn-social" title="Entrar com Google">
+                    <img src="{{ url_for('static', filename='google.png') }}" alt="Google">
+                </a>
+
+                <a href="#" class="form-btn-social" title="Entrar com Facebook">
+                    <img src="{{ url_for('static', filename='facebook.png') }}" alt="Facebook">
+                </a>
+                
+                <a href="{{ url_for('login_github') }}" class="form-btn-social" title="Entrar com GitHub">
+                    <img src="{{ url_for('static', filename='github.webp') }}" alt="GitHub">
+                </a>
+            </div>
+
+
+            <div class="form-link">
+                <p>Já tem uma conta? <a href="{{ url_for('login') }}">Faça login</a></p>
+            </div>
+        </form>
+    </div>
+</body>
+</html>
